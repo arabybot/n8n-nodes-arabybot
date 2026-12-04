@@ -21,8 +21,7 @@ For self-hosted n8n you can also run `npm install n8n-nodes-arabybot` in your n8
 | --- | --- | --- |
 | ArabyBot WhatsApp Send API | WhatsApp Message, WhatsApp Template | ArabyBot dashboard → Developer tools → a send key (`abk_…`) |
 | ArabyBot WhatsApp OTP API | Verification Code | ArabyBot dashboard → OTP → your app: public key (`ab_otp_…`), plus the secret (`sk_otp_…`) when «Sign requests» is on |
-| ArabyBot Store API | Order, Product | Store settings → Connect other software → API keys (`abst_…`). Changes need a key with write access. |
-| ArabyBot Store Webhook | ArabyBot Store Trigger | The «Signing secret» shown under the webhook address in the store settings |
+| ArabyBot Store API | Order, Product, ArabyBot Store Trigger | Store settings → Connect other software → API keys (`abst_…`). Changes, and the trigger, need a key with write access. |
 
 ## Operations
 
@@ -54,10 +53,10 @@ Give a message a **Reference** (your own ID, e.g. `order-1042-shipped`). If the 
 
 ## Store trigger
 
-1. Add the **ArabyBot Store Trigger** node and choose the events (Order Created, Order Updated).
-2. Copy its Production URL into your store: **Store settings → Connect other software → «Connect your systems (webhooks)»**.
-3. Put the «Signing secret» shown under that address into the node's credential.
-4. Activate the workflow. The store's test button sends a ping, which the node answers without running the workflow.
+1. Add the **ArabyBot Store Trigger** node, choose the events (Order Created, Order Updated) and an **ArabyBot Store API** credential whose key has write access.
+2. Activate the workflow. The node adds its address to your store (**Store settings → Connect other software → «Connect your systems (webhooks)»**) and keeps the address's signing secret. Deactivating the workflow removes the address again.
+
+Your n8n must be reachable on a public `https://` address: the store sends only to those. A store holds up to 3 webhook addresses. The store's test button sends a ping, which the node answers without running the workflow.
 
 Every delivery is checked: the signature (`X-ArabyBot-Signature`, HMAC-SHA256 over `timestamp.body`) must match, and the timestamp must be less than 5 minutes old. Anything else is answered with 401.
 

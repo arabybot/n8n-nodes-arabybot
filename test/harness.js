@@ -1,18 +1,9 @@
 'use strict';
 
-const Module = require('module');
-const path = require('path');
-
-const stub = path.join(__dirname, 'stubs', 'n8n-workflow.js');
-const resolve = Module._resolveFilename;
-Module._resolveFilename = function (request, ...rest) {
-  if (request === 'n8n-workflow') return stub;
-  return resolve.call(this, request, ...rest);
-};
-
-const { ArabyBotSendApi } = require('../credentials/ArabyBotSendApi.credentials.js');
-const { ArabyBotStoreApi } = require('../credentials/ArabyBotStoreApi.credentials.js');
-const { ArabyBotOtpApi } = require('../credentials/ArabyBotOtpApi.credentials.js');
+// The built package (npm test builds first) against the real n8n-workflow, as n8n loads it.
+const { ArabyBotSendApi } = require('../dist/credentials/ArabyBotSendApi.credentials.js');
+const { ArabyBotStoreApi } = require('../dist/credentials/ArabyBotStoreApi.credentials.js');
+const { ArabyBotOtpApi } = require('../dist/credentials/ArabyBotOtpApi.credentials.js');
 
 const CREDS = {
   arabyBotSendApi: { type: new ArabyBotSendApi(), values: { apiKey: 'abk_test' } },
@@ -63,4 +54,25 @@ function context(params, respond, { items = [{ json: {} }], continueOnFail = fal
   };
 }
 
-module.exports = { context, CREDS };
+/** What n8n hands a trigger's webhookMethods: the workflow's saved data, its own address and the store key. */
+function hookContext(respond, { staticData = {}, events = ['order.created'], url = 'https://n8n.example.com/webhook/abc' } = {}) {
+  const sent = [];
+  return {
+    sent,
+    staticData,
+    getWorkflowStaticData: () => staticData,
+    getNodeWebhookUrl: () => url,
+    getNodeParameter: (name, fallback) => (name === 'events' ? events : fallback),
+    getNode: () => ({ name: 'ArabyBot Store Trigger', type: 'n8n-nodes-arabybot.arabyBotStoreTrigger' }),
+    helpers: {
+      async httpRequestWithAuthentication(credName, options) {
+        const final = await authenticate(credName, options);
+        sent.push({ credName, ...final });
+        const r = respond(final, sent.length);
+        return { statusCode: r.status, headers: {}, body: r.body };
+      },
+    },
+  };
+}
+
+module.exports = { context, hookContext, CREDS };

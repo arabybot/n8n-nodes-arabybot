@@ -3,9 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createHmac } = require('node:crypto');
-const { context } = require('./harness.js');
-const { ArabyBot } = require('../nodes/ArabyBot/ArabyBot.node.js');
-const { ArabyBotStoreTrigger } = require('../nodes/ArabyBotStoreTrigger/ArabyBotStoreTrigger.node.js');
+const { context, hookContext } = require('./harness.js');
+const { ArabyBot } = require('../dist/nodes/ArabyBot/ArabyBot.node.js');
+const { ArabyBotStoreTrigger } = require('../dist/nodes/ArabyBotStoreTrigger/ArabyBotStoreTrigger.node.js');
 const pkg = require('../package.json');
 
 const node = new ArabyBot();
@@ -153,7 +153,7 @@ function hook(body, { secret = 'whsec', ts = Math.floor(Date.now() / 1000), sign
   const ctx = {
     getRequestObject: () => ({ rawBody: Buffer.from(raw), body: JSON.parse(raw), headers }),
     getResponseObject: () => ({ status(c) { answer.status = c; return this; }, json(b) { answer.body = b; return this; } }),
-    getCredentials: async () => ({ secret: 'whsec' }),
+    getWorkflowStaticData: () => ({ webhookId: 7, secret: 'whsec' }),
     getNodeParameter: (name, fallback) => (name === 'events' ? events : fallback),
   };
   return { ctx, answer };
@@ -184,4 +184,56 @@ test('trigger: the store’s test ping and events not chosen are answered withou
   const r = await trigger.webhook.call(ctx);
   assert.equal(r.workflowData, undefined);
   assert.equal(r.webhookResponse.ignored, 'order.updated');
+});
+
+// ── trigger: the store address follows the workflow ──────────────────────────
+
+test('switching on adds the address to the store with the store key and keeps its secret', async () => {
+  const ctx = hookContext(() => ({ status: 200, body: { ok: true, webhook: { id: 7, url: 'https://n8n.example.com/webhook/abc', events: ['order.created', 'order.updated'], active: true, secret: 'whsec' } } }), {
+    events: ['order.created', 'order.updated'],
+  });
+  assert.equal(await trigger.webhookMethods.default.create.call(ctx), true);
+  const req = ctx.sent[0];
+  assert.equal(req.credName, 'arabyBotStoreApi');
+  assert.equal(req.method, 'POST');
+  assert.equal(req.baseURL + req.url, 'https://app.arabybot.com/store_api/v1/webhooks');
+  assert.equal(req.headers.Authorization, 'Bearer abst_test');
+  assert.deepEqual(req.body, { url: 'https://n8n.example.com/webhook/abc', events: ['order.created', 'order.updated'] });
+  assert.deepEqual(ctx.staticData, { webhookId: 7, secret: 'whsec' });
+});
+
+test('switching on says why the store refused (a read-only key, three addresses already, an http address)', async () => {
+  const ctx = hookContext(() => ({ status: 409, body: { ok: false, error: 'webhook_limit', message: 'This store already has 3 webhook addresses. Remove one first.' } }));
+  await assert.rejects(trigger.webhookMethods.default.create.call(ctx), (e) => e.message === 'webhook_limit: This store already has 3 webhook addresses. Remove one first.');
+  assert.deepEqual(ctx.staticData, {});
+});
+
+test('checkExists: nothing saved asks nothing; the saved address is found; one removed in the store is forgotten', async () => {
+  let ctx = hookContext(() => assert.fail('no request without a saved address'));
+  assert.equal(await trigger.webhookMethods.default.checkExists.call(ctx), false);
+
+  const list = { status: 200, body: { ok: true, webhooks: [{ id: 7, url: 'https://n8n.example.com/webhook/abc', events: ['order.created'], active: true }] } };
+  ctx = hookContext(() => list, { staticData: { webhookId: 7, secret: 'whsec' } });
+  assert.equal(await trigger.webhookMethods.default.checkExists.call(ctx), true);
+  assert.equal(ctx.sent[0].method, 'GET');
+
+  ctx = hookContext(() => ({ status: 200, body: { ok: true, webhooks: [] } }), { staticData: { webhookId: 7, secret: 'whsec' } });
+  assert.equal(await trigger.webhookMethods.default.checkExists.call(ctx), false);
+  assert.deepEqual(ctx.staticData, {});
+});
+
+test('switching off removes the address; already gone is fine; a failure keeps it to try again', async () => {
+  let ctx = hookContext(() => ({ status: 200, body: { ok: true, deleted: true, id: 7 } }), { staticData: { webhookId: 7, secret: 'whsec' } });
+  assert.equal(await trigger.webhookMethods.default.delete.call(ctx), true);
+  assert.equal(ctx.sent[0].method, 'DELETE');
+  assert.equal(ctx.sent[0].url, '/store_api/v1/webhooks/7');
+  assert.deepEqual(ctx.staticData, {});
+
+  ctx = hookContext(() => ({ status: 404, body: { ok: false, error: 'not_found' } }), { staticData: { webhookId: 7, secret: 'whsec' } });
+  assert.equal(await trigger.webhookMethods.default.delete.call(ctx), true);
+  assert.deepEqual(ctx.staticData, {});
+
+  ctx = hookContext(() => ({ status: 500, body: { ok: false, error: 'server_error' } }), { staticData: { webhookId: 7, secret: 'whsec' } });
+  assert.equal(await trigger.webhookMethods.default.delete.call(ctx), false);
+  assert.deepEqual(ctx.staticData, { webhookId: 7, secret: 'whsec' });
 });
