@@ -1,0 +1,62 @@
+{
+  "name": "n8n-nodes-arabybot",
+  "version": "1.0.0",
+  "description": "n8n nodes for ArabyBot: send WhatsApp templates and texts, WhatsApp verification codes (OTP), and ArabyBot store orders and products, with a trigger for new and updated orders.",
+  "keywords": [
+    "n8n-community-node-package",
+    "n8n",
+    "arabybot",
+    "whatsapp",
+    "whatsapp-api",
+    "whatsapp-otp",
+    "otp",
+    "ecommerce",
+    "orders",
+    "arabic"
+  ],
+  "license": "MIT",
+  "homepage": "https://arabybot.com/developers",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/arabybot/n8n-nodes-arabybot.git"
+  },
+  "bugs": {
+    "url": "https://github.com/arabybot/n8n-nodes-arabybot/issues",
+    "email": "support@arabybot.com"
+  },
+  "author": {
+    "name": "ArabyBot",
+    "email": "support@arabybot.com",
+    "url": "https://arabybot.com"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "main": "index.js",
+  "files": [
+    "index.js",
+    "credentials",
+    "nodes",
+    "README.md",
+    "LICENSE"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "credentials/ArabyBotSendApi.credentials.js",
+      "credentials/ArabyBotOtpApi.credentials.js",
+      "credentials/ArabyBotStoreApi.credentials.js",
+      "credentials/ArabyBotWebhookApi.credentials.js"
+    ],
+    "nodes": [
+      "nodes/ArabyBot/ArabyBot.node.js",
+      "nodes/ArabyBotStoreTrigger/ArabyBotStoreTrigger.node.js"
+    ]
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}

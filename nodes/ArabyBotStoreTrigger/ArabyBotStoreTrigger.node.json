@@ -1,0 +1,10 @@
+{
+  "node": "n8n-nodes-arabybot.arabyBotStoreTrigger",
+  "nodeVersion": "1.0",
+  "codexVersion": "1.0",
+  "categories": ["Sales", "Communication"],
+  "resources": {
+    "credentialDocumentation": [{ "url": "https://arabybot.com/guides/store-webhooks" }],
+    "primaryDocumentation": [{ "url": "https://arabybot.com/guides/store-webhooks" }]
+  }
+}

@@ -1,0 +1,187 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createHmac } = require('node:crypto');
+const { context } = require('./harness.js');
+const { ArabyBot } = require('../nodes/ArabyBot/ArabyBot.node.js');
+const { ArabyBotStoreTrigger } = require('../nodes/ArabyBotStoreTrigger/ArabyBotStoreTrigger.node.js');
+const pkg = require('../package.json');
+
+const node = new ArabyBot();
+const run = (ctx) => node.execute.call(ctx);
+
+test('send template: POST with the bearer key, empty optional fields left out', async () => {
+  const ctx = context(
+    { resource: 'whatsappMessage', operation: 'sendTemplate', to: '966500000000', template: 'order_ready', variables: ['Sara', '1042'], additionalFields: { reference: 'o-1042' } },
+    () => ({ status: 200, body: { success: true, id: 5, status: 'accepted' } }),
+  );
+  const [out] = await run(ctx);
+  assert.equal(out[0].json.id, 5);
+  assert.deepEqual(out[0].pairedItem, { item: 0 });
+  const req = ctx.sent[0];
+  assert.equal(req.credName, 'arabyBotSendApi');
+  assert.equal(req.method, 'POST');
+  assert.equal(req.baseURL + req.url, 'https://app.arabybot.com/api/v1/messages/template');
+  assert.equal(req.headers.Authorization, 'Bearer abk_test');
+  assert.deepEqual(req.body, { to: '966500000000', template: 'order_ready', variables: ['Sara', '1042'], reference: 'o-1042' });
+});
+
+test('a refusal stops the item with ArabyBot’s code and English message', async () => {
+  const ctx = context(
+    { resource: 'whatsappMessage', operation: 'sendText', to: '1', text: 'hi', additionalFields: {} },
+    () => ({ status: 409, body: { success: false, error_code: 'NO_NUMBER', message: 'لا يوجد رقم', message_en: 'No WhatsApp number is connected.' } }),
+  );
+  await assert.rejects(run(ctx), (e) => e.message === 'NO_NUMBER: No WhatsApp number is connected.' && e.httpCode === '409');
+});
+
+test('continue on fail turns the refusal into an output item', async () => {
+  const ctx = context(
+    { resource: 'order', operation: 'get', orderNumber: '77' },
+    () => ({ status: 404, body: { ok: false, error: 'not_found' } }),
+    { continueOnFail: true },
+  );
+  const [out] = await run(ctx);
+  assert.match(out[0].json.error, /^not_found/);
+});
+
+test('OTP send is signed over the exact body that leaves', async () => {
+  const ctx = context(
+    { resource: 'verificationCode', operation: 'send', phone: '201000000000', otpFields: { length: 6, metadata: '{"user":9}' } },
+    () => ({ status: 200, body: { success: true, request_id: 'r-1', expires_in: 300 } }),
+  );
+  const [out] = await run(ctx);
+  assert.equal(out[0].json.request_id, 'r-1');
+  const req = ctx.sent[0];
+  assert.equal(typeof req.body, 'string');
+  assert.deepEqual(JSON.parse(req.body), { phone: '201000000000', length: 6, metadata: { user: 9 } });
+  assert.equal(req.headers['X-Public-Key'], 'ab_otp_pub');
+  assert.equal(req.headers['X-Signature'], 'sha256=' + createHmac('sha256', 'sk_otp_secret').update(req.body).digest('hex'));
+});
+
+test('OTP verify: a wrong code is an output with verified=false, sent once', async () => {
+  const ctx = context(
+    { resource: 'verificationCode', operation: 'verify', requestId: 'r-1', code: '123456' },
+    () => ({ status: 401, body: { success: false, error_code: 'invalid_code', message: 'Wrong code', attempts_remaining: 2 } }),
+  );
+  const [out] = await run(ctx);
+  assert.deepEqual(out[0].json, { verified: false, request_id: 'r-1', reason: 'invalid_code', message: 'Wrong code', attempts_remaining: 2 });
+  assert.equal(ctx.sent.length, 1);
+});
+
+test('OTP verify: a key problem still stops the workflow, without sending the code again', async () => {
+  const ctx = context(
+    { resource: 'verificationCode', operation: 'verify', requestId: 'r-1', code: '1' },
+    () => ({ status: 401, body: { success: false, error_code: 'invalid_key', message: 'Invalid or inactive public key' } }),
+  );
+  await assert.rejects(run(ctx), (e) => e.message.startsWith('invalid_key'));
+  assert.equal(ctx.sent.length, 1);
+});
+
+test('OTP verify: a right code is verified=true', async () => {
+  const ctx = context(
+    { resource: 'verificationCode', operation: 'verify', requestId: 'r-1', code: '482913' },
+    () => ({ status: 200, body: { success: true, request_id: 'r-1', phone: '2010', verified_at: '2026-12-04T10:00:00+02:00' } }),
+  );
+  const [out] = await run(ctx);
+  assert.equal(out[0].json.verified, true);
+  assert.equal(out[0].json.phone, '2010');
+});
+
+test('orders: limit 60 reads two pages and returns one item per order', async () => {
+  const page = (n, more) => ({ status: 200, body: { ok: true, orders: Array.from({ length: 50 }, (_, k) => ({ number: `${n}-${k}` })), page: n, has_more: more } });
+  const ctx = context(
+    { resource: 'order', operation: 'getAll', returnAll: false, limit: 60, filters: { status: 'new' } },
+    (opts, nth) => page(nth, true),
+  );
+  const [out] = await run(ctx);
+  assert.equal(out.length, 60);
+  assert.equal(ctx.sent.length, 2);
+  assert.deepEqual(ctx.sent[1].qs, { status: 'new', page: 2 });
+  assert.equal(ctx.sent[0].headers.Authorization, 'Bearer abst_test');
+});
+
+test('stock: «add or remove» sends delta and the variant', async () => {
+  const ctx = context(
+    { resource: 'product', operation: 'updateStock', productId: 311, stockMode: 'delta', quantity: -2, productFields: { variant_id: 87 } },
+    () => ({ status: 200, body: { ok: true, product_id: 311, stock: 10 } }),
+  );
+  await run(ctx);
+  assert.equal(ctx.sent[0].url, '/store_api/v1/products/311/stock');
+  assert.deepEqual(ctx.sent[0].body, { delta: -2, variant_id: 87 });
+});
+
+test('order status and tracking return the order itself', async () => {
+  const order = { number: '1042', status: 'shipped' };
+  const ctx = context(
+    { resource: 'order', operation: (i) => (i === 0 ? 'updateStatus' : 'addTracking'), orderNumber: '1042', status: 'shipped', note: '', carrier: 'Aramex', trackingNumber: '345', trackingUrl: '' },
+    () => ({ status: 200, body: { ok: true, order } }),
+    { items: [{ json: {} }, { json: {} }] },
+  );
+  const [out] = await run(ctx);
+  assert.deepEqual(out.map((o) => o.json), [order, order]);
+  assert.deepEqual(ctx.sent[0].body, { status: 'shipped' });
+  assert.deepEqual(ctx.sent[1].body, { carrier: 'Aramex', number: '345' });
+});
+
+test('template list for the dropdown shows approved templates only', async () => {
+  const ctx = context({}, () => ({
+    status: 200,
+    body: { success: true, templates: [{ name: 'a', language: 'ar', status: 'APPROVED', body: 'Hi {{1}}' }, { name: 'b', language: 'en', status: 'PENDING', body: '' }] },
+  }));
+  const options = await node.methods.loadOptions.getTemplates.call(ctx);
+  assert.deepEqual(options, [{ name: 'a (ar)', value: 'a', description: 'Hi {{1}}' }]);
+});
+
+test('every operation has an action, every node file is listed in package.json', () => {
+  const ops = node.description.properties.filter((p) => p.name === 'operation');
+  for (const o of ops) for (const opt of o.options) assert.ok(opt.action, opt.value);
+  for (const f of [...pkg.n8n.nodes, ...pkg.n8n.credentials]) assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname, '..', f)), f);
+  assert.ok(pkg.keywords.includes('n8n-community-node-package'));
+});
+
+// ── trigger ───────────────────────────────────────────────────────────────────
+
+function hook(body, { secret = 'whsec', ts = Math.floor(Date.now() / 1000), sign = true, events = ['order.created'] } = {}) {
+  const raw = typeof body === 'string' ? body : JSON.stringify(body);
+  const headers = {
+    'x-arabybot-timestamp': String(ts),
+    'x-arabybot-delivery': '991',
+    ...(sign ? { 'x-arabybot-signature': 'sha256=' + createHmac('sha256', secret).update(ts + '.' + raw).digest('hex') } : {}),
+  };
+  const answer = {};
+  const ctx = {
+    getRequestObject: () => ({ rawBody: Buffer.from(raw), body: JSON.parse(raw), headers }),
+    getResponseObject: () => ({ status(c) { answer.status = c; return this; }, json(b) { answer.body = b; return this; } }),
+    getCredentials: async () => ({ secret: 'whsec' }),
+    getNodeParameter: (name, fallback) => (name === 'events' ? events : fallback),
+  };
+  return { ctx, answer };
+}
+
+const trigger = new ArabyBotStoreTrigger();
+
+test('trigger: a signed order.created runs the workflow with the order', async () => {
+  const { ctx } = hook({ event: 'order.created', store_id: 4, sent_at: 'x', order: { number: '1042', total: 240.0 } });
+  const r = await trigger.webhook.call(ctx);
+  assert.equal(r.workflowData[0][0].json.order.number, '1042');
+  assert.equal(r.workflowData[0][0].json.delivery_id, '991');
+});
+
+test('trigger: a wrong secret, a missing signature or an old timestamp is refused', async () => {
+  for (const opts of [{ secret: 'other' }, { sign: false }, { ts: Math.floor(Date.now() / 1000) - 600 }]) {
+    const { ctx, answer } = hook({ event: 'order.created', order: {} }, opts);
+    const r = await trigger.webhook.call(ctx);
+    assert.deepEqual(r, { noWebhookResponse: true });
+    assert.equal(answer.status, 401);
+  }
+});
+
+test('trigger: the store’s test ping and events not chosen are answered without running', async () => {
+  let { ctx } = hook({ event: 'ping', store_id: 4 });
+  assert.deepEqual(await trigger.webhook.call(ctx), { webhookResponse: { ok: true } });
+  ({ ctx } = hook({ event: 'order.updated', order: {} }, { events: ['order.created'] }));
+  const r = await trigger.webhook.call(ctx);
+  assert.equal(r.workflowData, undefined);
+  assert.equal(r.webhookResponse.ignored, 'order.updated');
+});
