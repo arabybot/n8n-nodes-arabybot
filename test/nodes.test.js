@@ -101,6 +101,55 @@ test('orders: limit 60 reads two pages and returns one item per order', async ()
   assert.equal(ctx.sent[0].headers.Authorization, 'Bearer abst_test');
 });
 
+const fullOrder = {
+  id: 9, number: '1042', status: 'new', cancel_reason: null, payment_method: 'cod', payment_status: 'pending', currency: 'EGP',
+  subtotal: 500, discount: 0, shipping: 50, fee: 0, vat: 0, total: 550, refunded: 0, coupon: null, note: null, tags: null,
+  customer: { name: 'Mona Adel', phone: '+201000000000' },
+  shipping_address: { country: 'EG', region: 'Cairo', city: 'Nasr City', address: '12 Street', pickup: false },
+  items: [{ product_id: 3, qty: 2 }], created_at: '2026-12-04 10:00:00',
+};
+
+test('Simplify (on by default): an order is ten flat fields; off returns it as ArabyBot sent it', async () => {
+  const on = context({ resource: 'order', operation: 'get', orderNumber: '1042' }, () => ({ status: 200, body: { ok: true, order: fullOrder } }));
+  const [[a]] = await run(on);
+  assert.deepEqual(a.json, {
+    id: 9, number: '1042', status: 'new', total: 550, currency: 'EGP', payment_method: 'cod',
+    customer_name: 'Mona Adel', customer_phone: '+201000000000', city: 'Nasr City', created_at: '2026-12-04 10:00:00',
+  });
+  assert.ok(Object.keys(a.json).length <= 10, 'n8n: Simplify returns at most 10 fields');
+  const off = context({ resource: 'order', operation: 'get', orderNumber: '1042', simplify: false }, () => ({ status: 200, body: { ok: true, order: fullOrder } }));
+  const [[b]] = await run(off);
+  assert.deepEqual(b.json, fullOrder);
+});
+
+test('Simplify: a product keeps ten fields and its variants become a count', async () => {
+  const product = { id: 3, name: 'Cotton T-shirt', sku: 'TS-1', price: 250, price_on_request: false, compare_at_price: null, track_stock: true, stock: 40, visible: true, url: 'https://s/p/t', image_url: '', variants: [{ id: 1 }, { id: 2 }] };
+  const ctx = context({ resource: 'product', operation: 'getAll', returnAll: true }, () => ({ status: 200, body: { ok: true, products: [product], has_more: false } }));
+  const [[x]] = await run(ctx);
+  assert.equal(Object.keys(x.json).length, 10);
+  assert.equal(x.json.variant_count, 2);
+  assert.equal(x.json.compare_at_price, undefined);
+});
+
+test('a refusal says what happened and how to solve it, without the words n8n asks to avoid', async () => {
+  const cases = [
+    [401, { ok: false, error: 'unauthorized', message: 'Missing or unknown API key.' }, /credential/],
+    [403, { ok: false, error: 'read_only_key', message: 'This key can only read.' }, /write access/],
+    [404, { ok: false, error: 'not_found' }, /number or ID/],
+    [429, { ok: false, error: 'rate_limited', retry_after: 12 }, /Wait 12 seconds/],
+    [503, { ok: false, error: 'busy' }, /in a minute/],
+  ];
+  for (const [status, body, hint] of cases) {
+    const ctx = context({ resource: 'order', operation: 'get', orderNumber: '1' }, () => ({ status, body }));
+    await assert.rejects(run(ctx), (e) => {
+      assert.match(e.message, new RegExp('^' + body.error));
+      assert.match(e.description, hint);
+      assert.doesNotMatch(e.description, /\b(error|problem|failure|mistake)\b/i);
+      return true;
+    });
+  }
+});
+
 test('stock: «add or remove» sends delta and the variant', async () => {
   const ctx = context(
     { resource: 'product', operation: 'updateStock', productId: 311, stockMode: 'delta', quantity: -2, productFields: { variant_id: 87 } },

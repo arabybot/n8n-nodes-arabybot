@@ -1,3 +1,4 @@
+import { howToSolve } from './hints';
 import {
 	NodeApiError,
 	NodeConnectionTypes,
@@ -91,9 +92,9 @@ export class ArabyBot implements INodeType {
 				noDataExpression: true,
 				displayOptions: show('whatsappMessage'),
 				options: [
-					{ name: 'Get Status', value: 'get', action: 'Get a message status', description: 'Where a message is: accepted, queued, sent, delivered, read or failed' },
-					{ name: 'Send Template', value: 'sendTemplate', action: 'Send a template message', description: 'Send an approved template to a number' },
-					{ name: 'Send Text', value: 'sendText', action: 'Send a text message', description: 'Send a text inside the 24 hours after the customer’s last message' },
+					{ name: 'Get Status', value: 'get', action: 'Get message status', description: 'Where a message is: accepted, queued, sent, delivered, read or failed' },
+					{ name: 'Send Template', value: 'sendTemplate', action: 'Send template message', description: 'Send an approved template to a number' },
+					{ name: 'Send Text', value: 'sendText', action: 'Send text message', description: 'Send a text inside the 24 hours after the customer’s last message' },
 				],
 				default: 'sendTemplate',
 			},
@@ -103,7 +104,7 @@ export class ArabyBot implements INodeType {
 				type: 'string',
 				required: true,
 				default: '',
-				placeholder: '966501234567',
+				placeholder: 'e.g. 966501234567',
 				description: 'The recipient’s number with its country code',
 				displayOptions: show('whatsappMessage', ['sendTemplate', 'sendText']),
 			},
@@ -171,7 +172,7 @@ export class ArabyBot implements INodeType {
 						name: 'language',
 						type: 'string',
 						default: '',
-						placeholder: 'ar',
+						placeholder: 'e.g. ar',
 						description: 'The template language, when it has more than one (templates only)',
 					},
 					{
@@ -200,7 +201,7 @@ export class ArabyBot implements INodeType {
 				type: 'options',
 				noDataExpression: true,
 				displayOptions: show('whatsappTemplate'),
-				options: [{ name: 'Get Many', value: 'getAll', action: 'Get many templates', description: 'The account’s templates with their status and body' }],
+				options: [{ name: 'Get Many', value: 'getAll', action: 'Get many templates', description: 'Retrieve a list of the account’s templates with their status and body' }],
 				default: 'getAll',
 			},
 			{
@@ -220,10 +221,10 @@ export class ArabyBot implements INodeType {
 				noDataExpression: true,
 				displayOptions: show('verificationCode'),
 				options: [
-					{ name: 'Get Status', value: 'getStatus', action: 'Get a verification status', description: 'Pending, verified, expired, consumed or failed' },
-					{ name: 'Resend', value: 'resend', action: 'Resend a verification code' },
-					{ name: 'Send', value: 'send', action: 'Send a verification code', description: 'Send a one-time code over WhatsApp' },
-					{ name: 'Verify', value: 'verify', action: 'Verify a code', description: 'Check the code the person typed' },
+					{ name: 'Get Status', value: 'getStatus', action: 'Get verification status', description: 'Pending, verified, expired, consumed or failed' },
+					{ name: 'Resend', value: 'resend', action: 'Resend verification code', description: 'Send the code again to the same number' },
+					{ name: 'Send', value: 'send', action: 'Send verification code', description: 'Send a one-time code over WhatsApp' },
+					{ name: 'Verify', value: 'verify', action: 'Verify code', description: 'Check the code the person typed' },
 				],
 				default: 'send',
 			},
@@ -233,7 +234,7 @@ export class ArabyBot implements INodeType {
 				type: 'string',
 				required: true,
 				default: '',
-				placeholder: '966501234567',
+				placeholder: 'e.g. 966501234567',
 				description: 'International format, e.g. 966501234567',
 				displayOptions: show('verificationCode', 'send'),
 			},
@@ -247,7 +248,7 @@ export class ArabyBot implements INodeType {
 				options: [
 					{ displayName: 'Code Length', name: 'length', type: 'number', typeOptions: { minValue: 4, maxValue: 8 }, default: 6, description: 'Never shorter than the app’s own setting' },
 					{ displayName: 'Expiry (Seconds)', name: 'expiry_seconds', type: 'number', typeOptions: { minValue: 60, maxValue: 900 }, default: 300 },
-					{ displayName: 'Language', name: 'lang', type: 'string', default: '', placeholder: 'ar' },
+					{ displayName: 'Language', name: 'lang', type: 'string', default: '', placeholder: 'e.g. ar' },
 					{ displayName: 'Metadata (JSON)', name: 'metadata', type: 'json', default: '{}', description: 'Your own key/values, stored with the request' },
 				],
 			},
@@ -286,10 +287,10 @@ export class ArabyBot implements INodeType {
 				noDataExpression: true,
 				displayOptions: show('order'),
 				options: [
-					{ name: 'Add Tracking', value: 'addTracking', action: 'Add tracking to an order' },
-					{ name: 'Get', value: 'get', action: 'Get an order' },
-					{ name: 'Get Many', value: 'getAll', action: 'Get many orders', description: 'Newest first' },
-					{ name: 'Update Status', value: 'updateStatus', action: 'Update an order status' },
+					{ name: 'Add Tracking', value: 'addTracking', action: 'Add tracking to order', description: 'Add the carrier, tracking number and link to an order' },
+					{ name: 'Get', value: 'get', action: 'Get order', description: 'Retrieve an order by its number' },
+					{ name: 'Get Many', value: 'getAll', action: 'Get many orders', description: 'Retrieve a list of orders, newest first' },
+					{ name: 'Update Status', value: 'updateStatus', action: 'Update order status', description: 'Move an order to another status' },
 				],
 				default: 'getAll',
 			},
@@ -338,7 +339,7 @@ export class ArabyBot implements INodeType {
 				name: 'trackingUrl',
 				type: 'string',
 				default: '',
-				placeholder: 'https://…',
+				placeholder: 'e.g. https://example.com/track/1042',
 				displayOptions: show('order', 'addTracking'),
 			},
 			{
@@ -370,6 +371,14 @@ export class ArabyBot implements INodeType {
 					{ displayName: 'Created Since', name: 'since', type: 'dateTime', default: '' },
 				],
 			},
+			{
+				displayName: 'Simplify',
+				name: 'simplify',
+				type: 'boolean',
+				default: true,
+				description: 'Whether to return a simplified version of the response instead of the raw data',
+				displayOptions: { show: { resource: ['order', 'product'], operation: ['get', 'getAll'] } },
+			},
 
 			// ── Product ───────────────────────────────────────────────────────────
 			{
@@ -379,9 +388,9 @@ export class ArabyBot implements INodeType {
 				noDataExpression: true,
 				displayOptions: show('product'),
 				options: [
-					{ name: 'Get Many', value: 'getAll', action: 'Get many products', description: 'With variants and stock' },
-					{ name: 'Update Price', value: 'updatePrice', action: 'Update a product price' },
-					{ name: 'Update Stock', value: 'updateStock', action: 'Update a product stock' },
+					{ name: 'Get Many', value: 'getAll', action: 'Get many products', description: 'Retrieve a list of products with their variants and stock' },
+					{ name: 'Update Price', value: 'updatePrice', action: 'Update product price', description: 'Set the price of a product or one of its variants' },
+					{ name: 'Update Stock', value: 'updateStock', action: 'Update product stock', description: 'Set, add to or take from the stock of a product or variant' },
 				],
 				default: 'getAll',
 			},
@@ -588,7 +597,7 @@ function fail(ctx: Context, r: Answer, itemIndex: number): never {
 			itemIndex,
 			httpCode: String(r.status),
 			message: code + ': ' + message,
-			description: b.retry_after ? 'Try again after ' + String(b.retry_after) + ' seconds.' : undefined,
+			description: howToSolve(r.status, b.retry_after),
 		},
 	);
 }
@@ -611,6 +620,40 @@ async function pages(
 		if (!res.has_more) break;
 	}
 	return all;
+}
+
+/** The ten fields of an order most workflows use, flat (n8n UX guidelines: «Simplify» returns at most 10). */
+function simpleOrder(o: IDataObject): IDataObject {
+	const customer = (o.customer ?? {}) as IDataObject;
+	const address = (o.shipping_address ?? {}) as IDataObject;
+	return {
+		id: o.id,
+		number: o.number,
+		status: o.status,
+		total: o.total,
+		currency: o.currency,
+		payment_method: o.payment_method,
+		customer_name: customer.name,
+		customer_phone: customer.phone,
+		city: address.city,
+		created_at: o.created_at,
+	};
+}
+
+/** The ten fields of a product most workflows use; variants become their count. */
+function simpleProduct(x: IDataObject): IDataObject {
+	return {
+		id: x.id,
+		name: x.name,
+		sku: x.sku,
+		price: x.price,
+		stock: x.stock,
+		track_stock: x.track_stock,
+		visible: x.visible,
+		url: x.url,
+		image_url: x.image_url,
+		variant_count: Array.isArray(x.variants) ? x.variants.length : 0,
+	};
 }
 
 const VERIFY_SOFT = ['invalid_code', 'expired', 'already_resolved', 'too_many_attempts', 'not_found'];
@@ -679,7 +722,10 @@ async function run(
 							? (JSON.parse(extra.metadata) as IDataObject)
 							: (extra.metadata as IDataObject);
 				} catch {
-					throw new NodeOperationError(ctx.getNode(), 'Metadata is not valid JSON', { itemIndex: i });
+					throw new NodeOperationError(ctx.getNode(), "The 'Metadata' field is not valid JSON", {
+						itemIndex: i,
+						description: 'Enter a JSON object, e.g. {"orderId": "1042"}',
+					});
 				}
 			}
 			return call(
@@ -734,7 +780,7 @@ async function run(
 		const number = () => encodeURIComponent(text('orderNumber'));
 		if (operation === 'getAll') {
 			const filters = p('filters', {}) as IDataObject;
-			return pages(
+			const orders = await pages(
 				ctx,
 				resource,
 				'/store_api/v1/orders',
@@ -744,9 +790,11 @@ async function run(
 				p('limit', 50) as number,
 				i,
 			);
+			return p('simplify', true) ? orders.map(simpleOrder) : orders;
 		}
 		if (operation === 'get') {
-			return (await call(ctx, resource, 'GET', '/store_api/v1/orders/' + number(), {}, i)).order as IDataObject;
+			const order = (await call(ctx, resource, 'GET', '/store_api/v1/orders/' + number(), {}, i)).order as IDataObject;
+			return p('simplify', true) ? simpleOrder(order) : order;
 		}
 		if (operation === 'updateStatus') {
 			const res = await call(
@@ -780,7 +828,7 @@ async function run(
 
 	if (resource === 'product') {
 		if (operation === 'getAll') {
-			return pages(
+			const products = await pages(
 				ctx,
 				resource,
 				'/store_api/v1/products',
@@ -790,10 +838,14 @@ async function run(
 				p('limit', 50) as number,
 				i,
 			);
+			return p('simplify', true) ? products.map(simpleProduct) : products;
 		}
 		const id = Number(p('productId'));
 		if (!Number.isInteger(id) || id <= 0) {
-			throw new NodeOperationError(ctx.getNode(), 'Product ID must be a positive whole number', { itemIndex: i });
+			throw new NodeOperationError(ctx.getNode(), "The 'Product ID' must be a positive whole number", {
+				itemIndex: i,
+				description: "Use the 'id' of the product from 'Get Many' products, e.g. 1042",
+			});
 		}
 		const extra = p('productFields', {}) as IDataObject;
 		const variant = extra.variant_id ? Number(extra.variant_id) : undefined;

@@ -1,3 +1,4 @@
+import { howToSolve } from '../ArabyBot/hints';
 import { createHmac, timingSafeEqual } from 'crypto';
 import {
 	NodeApiError,
@@ -49,6 +50,7 @@ function refusal(ctx: IHookFunctions, r: { status: number; body: IDataObject }):
 	return new NodeApiError(ctx.getNode(), { ...r.body, message } as JsonObject, {
 		httpCode: String(r.status),
 		message: code + ': ' + message,
+		description: howToSolve(r.status, r.body.retry_after),
 	});
 }
 

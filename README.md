@@ -46,6 +46,8 @@ Give a message a **Reference** (your own ID, e.g. `order-1042-shipped`). If the 
 - Update Status: `new`, `confirmed`, `preparing`, `shipped`, `delivered`, `returned` or `cancelled`. Moves the store does not allow are refused.
 - Add Tracking: carrier, tracking number and link.
 
+**Simplify** (on by default for Order Get, Order Get Many and Product Get Many) returns ten flat fields: an order's `id`, `number`, `status`, `total`, `currency`, `payment_method`, `customer_name`, `customer_phone`, `city` and `created_at`; a product's `id`, `name`, `sku`, `price`, `stock`, `track_stock`, `visible`, `url`, `image_url` and `variant_count`. Turn it off to get the full record with items, address, tracking and variants.
+
 **Product**
 - Get Many: with variants and stock.
 - Update Stock: set the quantity, or add or remove a number.

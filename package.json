@@ -1,6 +1,6 @@
 {
 	"name": "n8n-nodes-arabybot",
-	"version": "1.0.1",
+	"version": "1.0.2",
 	"description": "n8n nodes for ArabyBot: send WhatsApp templates and texts, WhatsApp verification codes (OTP), and ArabyBot store orders and products, with a trigger for new and updated orders.",
 	"license": "MIT",
 	"homepage": "https://arabybot.com/developers",
