@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.3 — 2026-12-15
+
+Changes asked for in n8n's verification review:
+
+- Optional fields moved into collections: **From Number** under *Filters* (WhatsApp Template → Get Many), **Note** under *Additional Fields* (Order → Update Status), **Carrier** and **Tracking URL** under *Additional Fields* (Order → Add Tracking).
+- The Verify notice is now the description of the **Code** field and of the Verify operation.
+- The Store Trigger notice keeps only the sentence about adding and removing its address; the store key requirement and the settings path are in the README.
+
 ## 1.0.2 — 2026-12-04
 
 - **Simplify** option (on by default) for Order Get, Order Get Many and Product Get Many: ten flat fields; turn it off for the full record.

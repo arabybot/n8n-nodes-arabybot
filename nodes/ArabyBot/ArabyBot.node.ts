@@ -205,12 +205,21 @@ export class ArabyBot implements INodeType {
 				default: 'getAll',
 			},
 			{
-				displayName: 'From Number',
-				name: 'from',
-				type: 'string',
-				default: '',
-				description: 'The number whose templates to list, when the account has more than one',
+				displayName: 'Filters',
+				name: 'filters',
+				type: 'collection',
+				placeholder: 'Add Filter',
+				default: {},
 				displayOptions: show('whatsappTemplate', 'getAll'),
+				options: [
+					{
+						displayName: 'From Number',
+						name: 'from',
+						type: 'string',
+						default: '',
+						description: 'The number whose templates to list, when the account has more than one',
+					},
+				],
 			},
 
 			// ── Verification code ─────────────────────────────────────────────────
@@ -224,7 +233,7 @@ export class ArabyBot implements INodeType {
 					{ name: 'Get Status', value: 'getStatus', action: 'Get verification status', description: 'Pending, verified, expired, consumed or failed' },
 					{ name: 'Resend', value: 'resend', action: 'Resend verification code', description: 'Send the code again to the same number' },
 					{ name: 'Send', value: 'send', action: 'Send verification code', description: 'Send a one-time code over WhatsApp' },
-					{ name: 'Verify', value: 'verify', action: 'Verify code', description: 'Check the code the person typed' },
+					{ name: 'Verify', value: 'verify', action: 'Verify code', description: 'Check the code the person typed. A wrong or expired code returns verified: false instead of an error.' },
 				],
 				default: 'send',
 			},
@@ -267,15 +276,8 @@ export class ArabyBot implements INodeType {
 				type: 'string',
 				required: true,
 				default: '',
-				description: 'The code the person typed',
-				displayOptions: show('verificationCode', 'verify'),
-			},
-			{
-				displayName:
-					'A wrong, expired or used-up code does not stop the workflow: the output has <code>verified: false</code> and the reason, so an IF node can branch on it.',
-				name: 'verifyNotice',
-				type: 'notice',
-				default: '',
+				description:
+					'The code the person typed. A wrong, expired or used-up code does not stop the workflow: the output has verified: false and the reason, so an IF node can branch on it.',
 				displayOptions: show('verificationCode', 'verify'),
 			},
 
@@ -313,19 +315,21 @@ export class ArabyBot implements INodeType {
 				displayOptions: show('order', 'updateStatus'),
 			},
 			{
-				displayName: 'Note',
-				name: 'note',
-				type: 'string',
-				default: '',
-				description: 'Up to 200 characters, written in the order’s log',
+				displayName: 'Additional Fields',
+				name: 'statusFields',
+				type: 'collection',
+				placeholder: 'Add Field',
+				default: {},
 				displayOptions: show('order', 'updateStatus'),
-			},
-			{
-				displayName: 'Carrier',
-				name: 'carrier',
-				type: 'string',
-				default: '',
-				displayOptions: show('order', 'addTracking'),
+				options: [
+					{
+						displayName: 'Note',
+						name: 'note',
+						type: 'string',
+						default: '',
+						description: 'Up to 200 characters, written in the order’s log',
+					},
+				],
 			},
 			{
 				displayName: 'Tracking Number',
@@ -335,12 +339,27 @@ export class ArabyBot implements INodeType {
 				displayOptions: show('order', 'addTracking'),
 			},
 			{
-				displayName: 'Tracking URL',
-				name: 'trackingUrl',
-				type: 'string',
-				default: '',
-				placeholder: 'e.g. https://example.com/track/1042',
+				displayName: 'Additional Fields',
+				name: 'trackingFields',
+				type: 'collection',
+				placeholder: 'Add Field',
+				default: {},
 				displayOptions: show('order', 'addTracking'),
+				options: [
+					{
+						displayName: 'Carrier',
+						name: 'carrier',
+						type: 'string',
+						default: '',
+					},
+					{
+						displayName: 'Tracking URL',
+						name: 'trackingUrl',
+						type: 'string',
+						default: '',
+						placeholder: 'e.g. https://example.com/track/1042',
+					},
+				],
 			},
 			{
 				displayName: 'Return All',
@@ -707,7 +726,8 @@ async function run(
 	}
 
 	if (resource === 'whatsappTemplate' && operation === 'getAll') {
-		const res = await call(ctx, resource, 'GET', '/api/v1/templates', { qs: { from: p('from', '') as string } }, i);
+		const filters = p('filters', {}) as IDataObject;
+		const res = await call(ctx, resource, 'GET', '/api/v1/templates', { qs: { from: String(filters.from ?? '') } }, i);
 		return (res.templates as IDataObject[] | undefined) ?? [];
 	}
 
@@ -802,12 +822,13 @@ async function run(
 				resource,
 				'POST',
 				'/store_api/v1/orders/' + number() + '/status',
-				{ body: { status: p('status') as string, note: p('note', '') as string } },
+				{ body: { status: p('status') as string, note: String((p('statusFields', {}) as IDataObject).note ?? '') } },
 				i,
 			);
 			return res.order as IDataObject;
 		}
 		if (operation === 'addTracking') {
+			const tracking = p('trackingFields', {}) as IDataObject;
 			const res = await call(
 				ctx,
 				resource,
@@ -815,9 +836,9 @@ async function run(
 				'/store_api/v1/orders/' + number() + '/tracking',
 				{
 					body: {
-						carrier: p('carrier', '') as string,
+						carrier: String(tracking.carrier ?? ''),
 						number: p('trackingNumber', '') as string,
-						url: p('trackingUrl', '') as string,
+						url: String(tracking.trackingUrl ?? ''),
 					},
 				},
 				i,

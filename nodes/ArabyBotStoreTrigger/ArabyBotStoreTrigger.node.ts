@@ -78,7 +78,7 @@ export class ArabyBotStoreTrigger implements INodeType {
 		properties: [
 			{
 				displayName:
-					'When the workflow is switched on, this node adds its address to your ArabyBot store (Store settings → Connect other software → «Connect your systems (webhooks)») and removes it when switched off. The store key needs write access. Every delivery is checked against the address’s signing secret.',
+					'When the workflow is switched on, this node adds its address to your ArabyBot store and removes it when switched off.',
 				name: 'setupNotice',
 				type: 'notice',
 				default: '',

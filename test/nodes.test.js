@@ -163,7 +163,7 @@ test('stock: «add or remove» sends delta and the variant', async () => {
 test('order status and tracking return the order itself', async () => {
   const order = { number: '1042', status: 'shipped' };
   const ctx = context(
-    { resource: 'order', operation: (i) => (i === 0 ? 'updateStatus' : 'addTracking'), orderNumber: '1042', status: 'shipped', note: '', carrier: 'Aramex', trackingNumber: '345', trackingUrl: '' },
+    { resource: 'order', operation: (i) => (i === 0 ? 'updateStatus' : 'addTracking'), orderNumber: '1042', status: 'shipped', statusFields: { note: '' }, trackingNumber: '345', trackingFields: { carrier: 'Aramex', trackingUrl: '' } },
     () => ({ status: 200, body: { ok: true, order } }),
     { items: [{ json: {} }, { json: {} }] },
   );
@@ -180,6 +180,40 @@ test('template list for the dropdown shows approved templates only', async () =>
   }));
   const options = await node.methods.loadOptions.getTemplates.call(ctx);
   assert.deepEqual(options, [{ name: 'a (ar)', value: 'a', description: 'Hi {{1}}' }]);
+});
+
+test('optional fields sit in a collection, never at the top of the form (n8n review 2026-12)', () => {
+  const top = (n) => node.description.properties.filter((p) => p.name === n);
+  for (const n of ['from', 'note', 'carrier', 'trackingUrl']) assert.equal(top(n).length, 0, n + ' is at the top level');
+  const coll = (name, op) => node.description.properties.find((p) => p.name === name && p.type === 'collection' && p.displayOptions.show.operation.includes(op));
+  assert.deepEqual(coll('filters', 'getAll').options.map((o) => o.name).filter((n) => n === 'from'), ['from']);
+  assert.deepEqual(coll('statusFields', 'updateStatus').options.map((o) => o.name), ['note']);
+  assert.deepEqual(coll('trackingFields', 'addTracking').options.map((o) => o.name), ['carrier', 'trackingUrl']);
+  assert.equal(node.description.properties.filter((p) => p.type === 'notice' && p.displayOptions?.show?.resource?.includes('verificationCode')).length, 0);
+  const trig = new ArabyBotStoreTrigger().description.properties.find((p) => p.type === 'notice');
+  assert.ok(!/write access|Store settings/.test(trig.displayName), 'setup steps belong in the README');
+});
+
+test('template list: From Number filter reaches the query; without it nothing is sent', async () => {
+  const body = { success: true, templates: [] };
+  const a = context({ resource: 'whatsappTemplate', operation: 'getAll', filters: { from: '966500000001' } }, () => ({ status: 200, body }));
+  await run(a);
+  assert.equal(a.sent[0].qs.from, '966500000001');
+  const b = context({ resource: 'whatsappTemplate', operation: 'getAll' }, () => ({ status: 200, body }));
+  await run(b);
+  assert.ok(!b.sent[0].qs || !b.sent[0].qs.from);
+});
+
+test('status note and tracking carrier/link from their collections reach the body', async () => {
+  const order = { number: '7', status: 'confirmed' };
+  const ctx = context(
+    { resource: 'order', operation: (i) => (i === 0 ? 'updateStatus' : 'addTracking'), orderNumber: '7', status: 'confirmed', statusFields: { note: 'called the customer' }, trackingNumber: '', trackingFields: { carrier: 'SMSA', trackingUrl: 'https://example.com/t/7' } },
+    () => ({ status: 200, body: { ok: true, order } }),
+    { items: [{ json: {} }, { json: {} }] },
+  );
+  await run(ctx);
+  assert.deepEqual(ctx.sent[0].body, { status: 'confirmed', note: 'called the customer' });
+  assert.deepEqual(ctx.sent[1].body, { carrier: 'SMSA', url: 'https://example.com/t/7' });
 });
 
 test('every operation has an action, every node file is listed in package.json', () => {

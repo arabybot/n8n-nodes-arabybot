@@ -33,7 +33,7 @@ For self-hosted n8n you can also run `npm install n8n-nodes-arabybot` in your n8
 Give a message a **Reference** (your own ID, e.g. `order-1042-shipped`). If the same reference comes again, the first message is returned instead of sending a second one. This makes retries safe.
 
 **WhatsApp Template**
-- Get Many: the account's templates with their status and body.
+- Get Many: the account's templates with their status and body. Under **Filters**, **From Number** picks one number when the account has more than one.
 
 **Verification Code**
 - Send: sends a one-time code over WhatsApp and returns a `request_id`.
@@ -43,8 +43,8 @@ Give a message a **Reference** (your own ID, e.g. `order-1042-shipped`). If the 
 **Order**
 - Get Many: newest first, filtered by status and creation date.
 - Get.
-- Update Status: `new`, `confirmed`, `preparing`, `shipped`, `delivered`, `returned` or `cancelled`. Moves the store does not allow are refused.
-- Add Tracking: carrier, tracking number and link.
+- Update Status: `new`, `confirmed`, `preparing`, `shipped`, `delivered`, `returned` or `cancelled`. Moves the store does not allow are refused. An optional **Note** (under **Additional Fields**) is written in the order's log.
+- Add Tracking: the tracking number, with the carrier and the tracking link under **Additional Fields**.
 
 **Simplify** (on by default for Order Get, Order Get Many and Product Get Many) returns ten flat fields: an order's `id`, `number`, `status`, `total`, `currency`, `payment_method`, `customer_name`, `customer_phone`, `city` and `created_at`; a product's `id`, `name`, `sku`, `price`, `stock`, `track_stock`, `visible`, `url`, `image_url` and `variant_count`. Turn it off to get the full record with items, address, tracking and variants.
 
