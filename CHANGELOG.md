@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.4 — 2026-12-15
+
+- **Variables** of Send Template moved under *Additional Fields*, next to the header and buttons (a template may have none).
+- **Tracking Number** (Order → Add Tracking) and **Stock Change** (Product → Update Stock) are now required, so n8n's package scanner reports no warnings.
+
 ## 1.0.3 — 2026-12-15
 
 Changes asked for in n8n's verification review:

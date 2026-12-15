@@ -26,7 +26,7 @@ For self-hosted n8n you can also run `npm install n8n-nodes-arabybot` in your n8
 ## Operations
 
 **WhatsApp Message**
-- Send Template: pick an approved template from the list, then fill its variables, header and buttons.
+- Send Template: pick an approved template from the list, then fill its variables, header and buttons under **Additional Fields**.
 - Send Text: works only inside the 24 hours after the customer's last message.
 - Get Status: accepted, queued, sent, delivered, read or failed.
 

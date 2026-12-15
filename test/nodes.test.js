@@ -13,7 +13,7 @@ const run = (ctx) => node.execute.call(ctx);
 
 test('send template: POST with the bearer key, empty optional fields left out', async () => {
   const ctx = context(
-    { resource: 'whatsappMessage', operation: 'sendTemplate', to: '966500000000', template: 'order_ready', variables: ['Sara', '1042'], additionalFields: { reference: 'o-1042' } },
+    { resource: 'whatsappMessage', operation: 'sendTemplate', to: '966500000000', template: 'order_ready', additionalFields: { reference: 'o-1042', variables: ['Sara', '1042'] } },
     () => ({ status: 200, body: { success: true, id: 5, status: 'accepted' } }),
   );
   const [out] = await run(ctx);
@@ -184,7 +184,9 @@ test('template list for the dropdown shows approved templates only', async () =>
 
 test('optional fields sit in a collection, never at the top of the form (n8n review 2026-12)', () => {
   const top = (n) => node.description.properties.filter((p) => p.name === n);
-  for (const n of ['from', 'note', 'carrier', 'trackingUrl']) assert.equal(top(n).length, 0, n + ' is at the top level');
+  for (const n of ['from', 'note', 'carrier', 'trackingUrl', 'variables']) assert.equal(top(n).length, 0, n + ' is at the top level');
+  // every top-level field n8n's scanner checks is either required or a mode with a default (2026-12-15: 0 warnings)
+  for (const n of ['trackingNumber', 'stockMode']) assert.equal(top(n)[0].required, true, n + ' must be required');
   const coll = (name, op) => node.description.properties.find((p) => p.name === name && p.type === 'collection' && p.displayOptions.show.operation.includes(op));
   assert.deepEqual(coll('filters', 'getAll').options.map((o) => o.name).filter((n) => n === 'from'), ['from']);
   assert.deepEqual(coll('statusFields', 'updateStatus').options.map((o) => o.name), ['note']);
@@ -207,13 +209,13 @@ test('template list: From Number filter reaches the query; without it nothing is
 test('status note and tracking carrier/link from their collections reach the body', async () => {
   const order = { number: '7', status: 'confirmed' };
   const ctx = context(
-    { resource: 'order', operation: (i) => (i === 0 ? 'updateStatus' : 'addTracking'), orderNumber: '7', status: 'confirmed', statusFields: { note: 'called the customer' }, trackingNumber: '', trackingFields: { carrier: 'SMSA', trackingUrl: 'https://example.com/t/7' } },
+    { resource: 'order', operation: (i) => (i === 0 ? 'updateStatus' : 'addTracking'), orderNumber: '7', status: 'confirmed', statusFields: { note: 'called the customer' }, trackingNumber: '88', trackingFields: { carrier: 'SMSA', trackingUrl: 'https://example.com/t/7' } },
     () => ({ status: 200, body: { ok: true, order } }),
     { items: [{ json: {} }, { json: {} }] },
   );
   await run(ctx);
   assert.deepEqual(ctx.sent[0].body, { status: 'confirmed', note: 'called the customer' });
-  assert.deepEqual(ctx.sent[1].body, { carrier: 'SMSA', url: 'https://example.com/t/7' });
+  assert.deepEqual(ctx.sent[1].body, { carrier: 'SMSA', number: '88', url: 'https://example.com/t/7' });
 });
 
 test('every operation has an action, every node file is listed in package.json', () => {
